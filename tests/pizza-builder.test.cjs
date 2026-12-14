@@ -17,9 +17,10 @@ test('sizes follow the printed menu and come before flavor selection',()=>{
  assert.match(sizes,/Média.*4 pedaços/s);assert.match(sizes,/39,90/);
  assert.match(sizes,/Grande.*8 pedaços/s);assert.match(sizes,/74,90/);
  assert.match(sizes,/Família.*12 pedaços/s);assert.match(sizes,/94,90/);
+ assert.equal((sizes.match(/até 2 sabores/g)||[]).length,3);
  assert.doesNotMatch(html,/id="cats"|onclick="filter\('/);
 });
-test('filters show savory and sweet photos and ingredients; one confirmed flavor per pizza',()=>{
+test('filters show savory and sweet photos and ingredients; two selected flavors keep the size price',()=>{
  const {dom,run,ctx}=freshCart();
  run('choosePizzaSize(1)');
  assert.match(dom.getElementById('pizzaFlavors').innerHTML,/Calabresa/);
@@ -27,15 +28,15 @@ test('filters show savory and sweet photos and ingredients; one confirmed flavor
  assert.match(dom.getElementById('pizzaFlavors').innerHTML,/Calabresa, cebola/);
  assert.doesNotMatch(dom.getElementById('pizzaFlavors').innerHTML,/Brigadeiro|Premium|Clássicas/);
  run('togglePizzaFlavor(2);togglePizzaFlavor(0)');
- assert.equal(run('pizzaBuild.ids.join(",")'),'0');
- assert.equal(dom.getElementById('pizzaFlavorCount').textContent,'1 de até 1 sabor');
+ assert.equal(run('pizzaBuild.ids.join(",")'),'2,0');
+ assert.equal(dom.getElementById('pizzaFlavorCount').textContent,'2 de até 2 sabores');
  run("setPizzaFlavorFilter('doces')");
  assert.match(dom.getElementById('pizzaFlavors').innerHTML,/Brigadeiro/);
  assert.doesNotMatch(dom.getElementById('pizzaFlavors').innerHTML,/Calabresa/);
  dom.getElementById('pizzaNote').value='Sem tomate';
  run('addBuiltPizza()');
  const [p]=JSON.parse(ctx.localStorage.imperioPizzaCart);
- assert.equal(p.name,'Pizza Grande (8 pedaços) — Mussarela');
+ assert.equal(p.name,'Pizza Grande (8 pedaços) — Calabresa / Mussarela');
  assert.equal(p.price,74.90);
  assert.equal(p.note,'Sem tomate');
 });
@@ -47,4 +48,22 @@ test('summary remains a draft; previously stored carts are not rewritten by choo
  assert.equal(p.price,39.90);
  assert.equal(p.pieces,4);
  assert.equal(run('pizzaBuild.ids.length'),0);
+});
+
+test('each size allows one or two flavors, never three, including sweet selections',()=>{
+ const {run,ctx,dom}=freshCart();
+ const expected=[39.90,74.90,94.90];
+ for(let i=0;i<expected.length;i++){
+  run(`choosePizzaSize(${i});setPizzaFlavorFilter('salgadas');togglePizzaFlavor(2)`);
+  assert.equal(dom.getElementById('pizzaAddButton').disabled,false);
+  const sweet=run("items.find(p=>p.name==='Brigadeiro').id");
+  run(`setPizzaFlavorFilter('doces');togglePizzaFlavor(${sweet});togglePizzaFlavor(0)`);
+  assert.equal(run('pizzaBuild.ids.join(",")'),`2,${sweet}`);
+  assert.equal(dom.getElementById('pizzaFlavorCount').textContent,'2 de até 2 sabores');
+  run(`togglePizzaFlavor(${sweet});togglePizzaFlavor(0);togglePizzaFlavor(0);togglePizzaFlavor(${sweet});addBuiltPizza()`);
+ }
+ const cart=JSON.parse(ctx.localStorage.imperioPizzaCart);
+ assert.deepEqual(cart.map(p=>p.price),expected);
+ assert.deepEqual(cart.map(p=>p.pieces),[4,8,12]);
+ for(const p of cart)assert.match(p.name,/Calabresa \/ Brigadeiro$/);
 });
