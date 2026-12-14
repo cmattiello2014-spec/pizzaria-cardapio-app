@@ -18,13 +18,13 @@ function pizzaFlavorType(p){return p.cat.startsWith('Doces')?'doces':'salgadas'}
 function choosePizzaSize(index){
  const size=sizes[index];if(!size)return;
  pizzaBuild.sizeIndex=index;pizzaBuild.ids=[];
- openModal(`<div class="pizza-builder"><p class="pizza-step">2 de 2 · ${size.name} · ${size.pieces} pedaços</p>
+ openModal(`<div class="pizza-builder"><p class="pizza-step">${size.name} · ${size.pieces} pedaços</p>
   <h2 id="pizzaBuilderTitle" tabindex="-1">Monte sua pizza</h2>
-  <p class="builder-note">Todos os sabores têm o mesmo preço neste tamanho. Borda recheada incluída.</p>
+  <p class="builder-note">Ao escolher dois sabores, a pizza vai direto para a sacola. Para pedir só um, use o botão abaixo. O preço do tamanho não muda.</p>
   <div id="pizzaFilters" class="pizza-filters" aria-label="Tipos de sabor"></div>
   <p class="builder-note">Fotos ilustrativas</p>
   <div id="pizzaFlavors" class="pizza-flavors"></div>
-  <details class="pizza-observation"><summary>Adicionar observação</summary><label for="pizzaNote">Observação sobre a pizza</label><textarea id="pizzaNote" rows="2" maxlength="220" placeholder="Ex.: sem cebola"></textarea></details>
+  <details class="pizza-observation"><summary>Adicionar observação antes de concluir</summary><label for="pizzaNote">Observação sobre a pizza</label><textarea id="pizzaNote" rows="2" maxlength="220" placeholder="Ex.: sem cebola"></textarea></details>
   <div class="pizza-builder-footer">
    <div><strong id="pizzaLiveTotal">${pizzaMoney(size.price)}</strong><small id="pizzaFlavorCount"></small></div>
    <button type="button" class="primary" id="pizzaAddButton" onclick="addBuiltPizza()" disabled>Adicionar à sacola</button>
@@ -67,7 +67,10 @@ function togglePizzaFlavor(id){
  if(!size||!items[id])return;
  if(pizzaBuild.ids.includes(id))pizzaBuild.ids=pizzaBuild.ids.filter(x=>x!==id);
  else if(size.maxFlavors===1)pizzaBuild.ids=[id];
- else if(pizzaBuild.ids.length<size.maxFlavors)pizzaBuild.ids.push(id);
+ else if(pizzaBuild.ids.length<size.maxFlavors){
+  pizzaBuild.ids.push(id);
+  if(size.maxFlavors===2&&pizzaBuild.ids.length===2){addBuiltPizza();return}
+ }
  updatePizzaSelection();
 }
 function updatePizzaSelection(){
@@ -86,5 +89,5 @@ function addBuiltPizza(){
  const s=sizes[pizzaBuild.sizeIndex],flavors=pizzaBuild.ids.map(id=>items[id]?.name);
  if(!s||!flavors.length||flavors.length>s.maxFlavors||flavors.some(p=>!p))return;
  cart.push({name:`Pizza ${s.name} (${s.pieces} pedaços) — ${flavors.join(' / ')}`,qty:1,note:document.getElementById('pizzaNote').value.trim(),price:s.price,size:s.name,pieces:s.pieces});
- save();showCart();
+ pizzaBuild.ids=[];pizzaBuild.sizeIndex=null;save();showCart();
 }
